@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import LivePreview from '../../builder/LivePreview';
 import { Globe, CheckCircle2, Heading, LayoutTemplate, Phone, Folder } from 'lucide-react';
+import shell from '../EditorShell.module.css';
 
 const DEFAULTS = {
     contact: {
@@ -140,14 +141,11 @@ export default function GlobalContentPage() {
     const currentMeta = activeSection ? SECTIONS_META.find(s => s.id === activeSection) : null;
 
     return (
-        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#f1f5f9', overflow: 'hidden' }}>
+        <div className={shell.shell}>
             {/* ── TOP HEADER ────────────────────────────── */}
             {!isFullscreen && (
-                <header style={{
-                    padding: '10px 24px', background: '#fff', borderBottom: '1px solid #e2e8f0',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10, flexShrink: 0,
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <header className={shell.header}>
+                    <div className={shell.headerLeft}>
                         <Link href="/admin/content" style={{
                             color: '#64748b', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
                             padding: '7px 14px', borderRadius: '8px', border: '1px solid #e2e8f0',
@@ -160,7 +158,7 @@ export default function GlobalContentPage() {
                             <code style={{ fontSize: '0.72rem', color: '#94a3b8' }}>/global</code>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div className={shell.headerActions}>
                         <span style={{
                             padding: '6px 12px', borderRadius: '8px',
                             background: '#f0fdf4', color: '#166534', fontWeight: 700, fontSize: '0.8rem',
@@ -183,17 +181,10 @@ export default function GlobalContentPage() {
             )}
 
             {/* ── MAIN SPLIT LAYOUT ──────────────────────── */}
-            <div style={{
-                flex: 1, display: 'grid',
-                gridTemplateColumns: isFullscreen ? '1fr' : '380px 1fr',
-                overflow: 'hidden',
-            }}>
+            <div className={isFullscreen ? shell.splitFull : shell.split}>
                 {/* ── LEFT PANEL ─────────────────────────── */}
                 {!isFullscreen && (
-                    <div style={{
-                        display: 'flex', flexDirection: 'column', height: '100%',
-                        background: '#fff', borderRight: '1px solid #e2e8f0', overflow: 'hidden',
-                    }}>
+                    <div className={shell.panel}>
                         {!activeSection ? (
                             /* ═══ SECTION LIST VIEW ═══ */
                             <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

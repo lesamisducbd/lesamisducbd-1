@@ -162,3 +162,7 @@
     background-color: #00FF94;
     color: #333;
 }
+/* Les onglets passent à la ligne plutôt que de défiler */
+.adminTabsContainer {
+    flex-wrap: wrap;
+}

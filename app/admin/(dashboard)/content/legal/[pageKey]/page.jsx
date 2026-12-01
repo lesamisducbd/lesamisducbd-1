@@ -8,6 +8,7 @@ import { EDITORS } from '../../../builder/builderEditors';
 import SEOPanel from '../../../builder/SEOPanel';
 import BlockIcon from '../../../builder/BlockIcon';
 import { Scale, CheckCircle2, Settings, Eye, EyeOff, Trash2, Copy } from 'lucide-react';
+import shell from '../../EditorShell.module.css';
 
 /* ── Section type metadata ────────────────────────── */
 const LEGACY_META = {
@@ -228,14 +229,11 @@ export default function LegalContentPage({ params }) {
     const filteredTemplates = addCategory === 'all' ? TEMPLATES : TEMPLATES.filter(t => t.category === addCategory);
 
     return (
-        <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#f1f5f9', overflow: 'hidden' }}>
+        <div className={shell.shell}>
             {/* ── TOP HEADER ────────────────────────────── */}
             {!isFullscreen && (
-                <header style={{
-                    padding: '10px 24px', background: '#fff', borderBottom: '1px solid #e2e8f0',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10, flexShrink: 0,
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+                <header className={shell.header}>
+                    <div className={shell.headerLeft}>
                         <Link href="/admin/content" style={{
                             color: '#64748b', textDecoration: 'none', fontSize: '0.85rem', fontWeight: 600,
                             padding: '7px 14px', borderRadius: '8px', border: '1px solid #e2e8f0',
@@ -248,7 +246,7 @@ export default function LegalContentPage({ params }) {
                             <code style={{ fontSize: '0.72rem', color: '#94a3b8' }}>/{pageKey}</code>
                         </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <div className={shell.headerActions}>
                         <span style={{
                             padding: '6px 12px', borderRadius: '8px',
                             background: '#f0fdf4', color: '#166534', fontWeight: 700, fontSize: '0.8rem',
@@ -287,17 +285,10 @@ export default function LegalContentPage({ params }) {
             )}
 
             {/* ── MAIN SPLIT LAYOUT ──────────────────────── */}
-            <div style={{
-                flex: 1, display: 'grid',
-                gridTemplateColumns: isFullscreen ? '1fr' : '380px 1fr',
-                overflow: 'hidden',
-            }}>
+            <div className={isFullscreen ? shell.splitFull : shell.split}>
                 {/* ── LEFT PANEL ─────────────────────────── */}
                 {!isFullscreen && (
-                    <div style={{
-                        display: 'flex', flexDirection: 'column', height: '100%',
-                        background: '#fff', borderRight: '1px solid #e2e8f0', overflow: 'hidden',
-                    }}>
+                    <div className={shell.panel}>
                         {activeSection === null ? (
                             /* ═══ SECTION LIST VIEW ═══ */
                             <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
