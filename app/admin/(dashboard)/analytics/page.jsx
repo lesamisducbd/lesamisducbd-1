@@ -125,6 +125,7 @@ export default function AnalyticsDashboard() {
     const [analytics, setAnalytics] = useState(null);
     const [dynamicPages, setDynamicPages] = useState({});
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null); // 'session' | 'serveur'
     const [searchQuery, setSearchQuery] = useState('');
     const [sortConfig, setSortConfig] = useState({ key: 'views', direction: 'desc' });
 
@@ -135,14 +136,25 @@ export default function AnalyticsDashboard() {
                 fetch(`/api/admin/builder/analytics?t=${timestamp}`, { cache: 'no-store' }),
                 fetch(`/api/admin/builder?t=${timestamp}`, { cache: 'no-store' })
             ]);
+            // Une réponse en erreur ({ error }) ne doit jamais remplacer les statistiques
+            if (analyticsRes.status === 401 || pagesRes.status === 401) {
+                setError('session');
+                setLoading(false);
+                return;
+            }
+            if (!analyticsRes.ok || !pagesRes.ok) {
+                throw new Error(`HTTP ${analyticsRes.status} / ${pagesRes.status}`);
+            }
             const analyticsData = await analyticsRes.json();
             const pagesData = await pagesRes.json();
             
             setAnalytics(analyticsData);
             setDynamicPages(pagesData);
+            setError(null);
             setLoading(false);
-        } catch (error) {
-            console.error('Error fetching analytics:', error);
+        } catch (err) {
+            console.error('Error fetching analytics:', err);
+            setError('serveur');
             setLoading(false);
         }
     };
@@ -203,6 +215,19 @@ export default function AnalyticsDashboard() {
         });
         return filtered;
     }, [allPages, searchQuery, sortConfig]);
+
+    if (error === 'session') {
+        return (
+            <div className={styles.container}>
+                Session expirée : <Link href="/admin/login" className={styles.loginLink}>reconnectez-vous</Link>.
+            </div>
+        );
+    }
+
+    // Une erreur passagère pendant l'actualisation garde les chiffres déjà affichés
+    if (error && !analytics) {
+        return <div className={styles.container}>Impossible de charger les statistiques. Rechargez la page.</div>;
+    }
 
     if (loading || !analytics) {
         return <div className={styles.container}>Chargement des statistiques avancées...</div>;
