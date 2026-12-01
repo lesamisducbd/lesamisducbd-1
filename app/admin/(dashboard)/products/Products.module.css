@@ -678,3 +678,15 @@
     .gvSeg { width: 100%; }
     .gvSegBtn { flex: 1; }
 }
+
+/* Adaptation aux petites largeurs : les onglets passent à la ligne */
+.tabs {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+    .tab {
+        padding: 0.5rem 0.7rem;
+        font-size: 0.82rem;
+    }
+}

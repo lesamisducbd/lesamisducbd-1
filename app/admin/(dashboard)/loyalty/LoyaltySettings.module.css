@@ -564,3 +564,71 @@
         width: 100%;
     }
 }
+
+/* Adaptation fluide à toutes les largeurs */
+.header {
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(min(400px, 100%), 0.8fr);
+}
+
+.columnLeft,
+.formGroup,
+.card {
+    min-width: 0;
+}
+
+@media (max-width: 1280px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    .container {
+        padding: 16px 8px;
+    }
+
+    .header {
+        margin-bottom: 24px;
+    }
+
+    .card {
+        padding: 18px;
+    }
+
+    .saveBtn {
+        white-space: normal;
+    }
+}
+
+/* Les lignes de palier s'adaptent à la largeur réellement disponible */
+.tiersList {
+    container-type: inline-size;
+}
+
+.tierRow input,
+.iconPickerButton {
+    min-width: 0;
+}
+
+@container (max-width: 620px) {
+    .tierRow {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+        padding: 14px;
+        gap: 12px;
+    }
+
+    .tierRow .removeBtn {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+}
+
+.addBtn {
+    white-space: normal;
+    min-width: 0;
+}
