@@ -4,7 +4,7 @@ import { getSession } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { recordAdminAction, getClientIp } from '@/lib/auditLog';
 import { authorizationUrl, createDebit, isConnected } from '@/lib/services/qontoService';
-import { buildDebitList, debitKey } from '@/lib/services/sepaOrdersService';
+import { buildDebitList, debitKey, orderCustomerId, LINKS_KEY, DONE_KEY } from '@/lib/services/sepaOrdersService';
 import { addDays } from '@/lib/utils/sepaMatching';
 
 export const dynamic = 'force-dynamic';
@@ -40,12 +40,41 @@ export async function GET(request) {
             creationEnabled: creationEnabled(),
             canCreate: can(session.role, 'debitsCreate'),
             rows: list.rows,
+            mandateOptions: can(session.role, 'debitsCreate') ? list.mandateOptions : [],
             today: list.today,
             namesAvailable: list.namesAvailable,
         });
     } catch (error) {
         return failure(error);
     }
+}
+
+// « link » : mandat à utiliser pour le client d'une commande (mandateId vide : reconnaissance automatique).
+// « done » : commande déjà prélevée (done false : la remettre dans la liste).
+async function saveChoice(request, session, body) {
+    const orderId = Number(body.orderId);
+    const stamp = { by: session.username, at: new Date().toISOString() };
+    const invalid = () => NextResponse.json({ error: 'Demande invalide' }, { status: 400 });
+    if (!Number.isInteger(orderId) || orderId <= 0) return invalid();
+
+    let action;
+    if (body.action === 'done') {
+        if (body.done) await kv.hset(DONE_KEY, { [orderId]: stamp });
+        else await kv.hdel(DONE_KEY, String(orderId));
+        action = body.done ? 'Prélèvement marqué déjà fait' : 'Prélèvement remis dans la liste';
+    } else {
+        const mandateId = body.mandateId || '';
+        if (typeof mandateId !== 'string' || !/^[\w-]{0,64}$/.test(mandateId)) return invalid();
+        const customerId = await orderCustomerId(orderId);
+        if (!customerId) return invalid();
+        // Un identifiant inconnu est sans effet : seuls les mandats validés chez Qonto sont retenus.
+        if (mandateId) await kv.hset(LINKS_KEY, { [customerId]: { mandateId, ...stamp } });
+        else await kv.hdel(LINKS_KEY, String(customerId));
+        action = mandateId ? 'Mandat choisi pour un client' : 'Choix de mandat retiré';
+    }
+
+    await recordAdminAction({ username: session.username, action, target: String(orderId), ip: getClientIp(request) });
+    return NextResponse.json({ ok: true });
 }
 
 export async function POST(request) {
@@ -62,6 +91,9 @@ export async function POST(request) {
         if (!can(session.role, 'debitsCreate')) {
             return NextResponse.json({ error: 'Votre rôle ne permet pas de créer des prélèvements.' }, { status: 403 });
         }
+        // Choix manuels : rien n'est envoyé à Qonto, ils restent possibles en lecture seule.
+        if (body.action === 'link' || body.action === 'done') return saveChoice(request, session, body);
+
         if (!creationEnabled()) {
             return NextResponse.json({ error: 'La création est désactivée (mode lecture seule).' }, { status: 403 });
         }

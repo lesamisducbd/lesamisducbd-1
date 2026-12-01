@@ -39,33 +39,40 @@ const KEEP_MS = 5 * 60 * 1000;
 let kept = null;
 const recentList = () => (kept && Date.now() - kept.at < KEEP_MS ? kept.data : null);
 
-// Seules les lignes sûres, dont l'échéance est à venir, sont cochées d'office.
-const safeRows = (list) => Object.fromEntries((list?.rows || [])
-    .filter((r) => r.status === 'pret' && r.dueDate > list.today)
-    .map((r) => [r.orderId, true]));
+const MAX_OPTIONS = 30;
+const simple = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function PrelevementsPage() {
     const [days, setDays] = useState(30);
     const [data, setData] = useState(recentList);
     const [filter, setFilter] = useState(null);
-    const [selected, setSelected] = useState(() => safeRows(recentList()));
+    // Ce que la personne a coché ou décoché elle-même ; le reste suit la règle par défaut.
+    const [selected, setSelected] = useState({});
     const [dates, setDates] = useState({});
     const [results, setResults] = useState({});
     const [error, setError] = useState('');
     const [link, setLink] = useState('');
     const [isLoading, setIsLoading] = useState(() => !recentList());
     const [isSending, setIsSending] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [picking, setPicking] = useState(null);
+    const [search, setSearch] = useState('');
+    const [mandateId, setMandateId] = useState('');
     const dialog = useRef(null);
+    const picker = useRef(null);
 
-    const load = useCallback(async () => {
+    // keep : après un choix manuel, on garde les cases et les dates déjà réglées.
+    const load = useCallback(async (keep = false) => {
         setIsLoading(true);
         setError('');
         try {
             const next = await request(`/api/admin/qonto?days=${LOADED_DAYS}`);
             kept = next.connected ? { data: next, at: Date.now() } : null;
             setData(next);
-            setSelected(safeRows(next));
-            setDates({});
+            if (!keep) {
+                setSelected({});
+                setDates({});
+            }
         } catch (e) {
             setError(e.message);
         } finally {
@@ -74,6 +81,42 @@ export default function PrelevementsPage() {
     }, []);
 
     useEffect(() => { if (!recentList()) load(); }, [load]);
+
+    // Choix du mandat ou « déjà fait » : enregistré sur le serveur, puis la liste est relue.
+    const saveChoice = async (row, body) => {
+        setIsSaving(true);
+        setError('');
+        try {
+            await post({ orderId: row.orderId, ...body });
+            kept = null;
+            // Les lignes de ce client peuvent changer : leurs cases repassent à la règle par défaut.
+            const same = new Set(data.rows.filter((r) => r.customerId === row.customerId).map((r) => r.orderId));
+            setSelected((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !same.has(Number(id)))));
+            await load(true);
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const markDone = (row) => {
+        if (window.confirm(`Commande ${row.orderReference} (${row.customer}, ${euros(row.cents)}) déjà prélevée ?\nElle ne sera plus proposée.`)) {
+            saveChoice(row, { action: 'done', done: true });
+        }
+    };
+
+    const openPicker = (row) => {
+        setPicking(row);
+        setSearch('');
+        setMandateId('');
+        picker.current.showModal();
+    };
+
+    const chooseMandate = (row, id) => {
+        picker.current?.close();
+        saveChoice(row, { action: 'link', mandateId: id });
+    };
 
     const connect = async () => {
         setError('');
@@ -87,11 +130,17 @@ export default function PrelevementsPage() {
     const since = data?.today ? addDays(data.today, -days) : '';
     const inPeriod = (data?.rows || []).filter((r) => r.invoiceDate >= since);
     const rows = inPeriod.filter((r) => r.status !== 'fait');
+    const manual = inPeriod.filter((r) => r.manual);
     const doneCount = inPeriod.length - rows.length;
     const shown = filter ? rows.filter((r) => r.status === filter) : rows;
     const dueDate = (row) => dates[row.orderId] ?? row.dueDate;
     const isLate = (row) => dueDate(row) <= data.today;
-    const isChosen = (row) => Boolean(selected[row.orderId]) && row.status !== 'bloque';
+    // Cochées d'office : seulement les lignes sûres dont l'échéance est à venir.
+    const isChosen = (row) => row.status !== 'bloque'
+        && (selected[row.orderId] ?? (row.status === 'pret' && row.dueDate > data.today));
+    const canChoose = Boolean(data?.canCreate);
+    const busy = isLoading || isSaving || isSending;
+    const found = (data?.mandateOptions || []).filter((m) => simple(`${m.name} ${m.reference}`).includes(simple(search)));
     const chosen = rows.filter(isChosen);
     const total = sum(chosen);
     const lateCount = data?.connected ? chosen.filter(isLate).length : 0;
@@ -150,7 +199,7 @@ export default function PrelevementsPage() {
                                 </label>
                             ))}
                         </fieldset>
-                        <button type="button" className={styles.iconButton} onClick={load} disabled={isLoading || isSending} aria-label="Actualiser la liste">
+                        <button type="button" className={styles.iconButton} onClick={() => load()} disabled={busy} aria-label="Actualiser la liste">
                             <RefreshCw size={18} className={isLoading ? styles.spinner : undefined} aria-hidden="true" />
                         </button>
                     </div>
@@ -238,8 +287,15 @@ export default function PrelevementsPage() {
                                     <div className={styles.who}>
                                         <label htmlFor={id} className={styles.customer}>{row.customer}</label>
                                         <span className={styles.meta}>Commande {row.orderReference}</span>
-                                        {row.qontoName && <span className={styles.meta}>Qonto : {row.qontoName}</span>}
-                                        {row.mandateReference && <span className={styles.meta}>Mandat {row.mandateReference}</span>}
+                                        {(row.qontoName || row.mandateReference) && (
+                                            <span className={styles.mandate}>
+                                                <Link2 size={16} aria-hidden="true" />
+                                                <span className={styles.mandateText}>
+                                                    {row.qontoName && <strong><span className={styles.srOnly}>Client Qonto : </span>{row.qontoName}</strong>}
+                                                    {row.mandateReference && <code><span className={styles.srOnly}>Mandat </span>{row.mandateReference}</code>}
+                                                </span>
+                                            </span>
+                                        )}
                                     </div>
                                     <div className={styles.dates}>
                                         <span className={styles.date}>
@@ -261,11 +317,31 @@ export default function PrelevementsPage() {
                                     </div>
                                     <strong className={styles.amount}>{euros(row.cents)}</strong>
                                     <span className={styles.status}><Icon size={16} aria-hidden="true" /> {label}</span>
-                                    {(row.note || late) && (
-                                        <p className={styles.note}>
-                                            {row.note}
+                                    {(row.note || late || row.linked) && (
+                                        <div className={styles.note}>
+                                            {row.note && <span>{row.note}</span>}
                                             {late && <span>Date dépassée : choisissez-en une autre.</span>}
-                                        </p>
+                                            {row.linked && <span className={styles.meta}>Mandat choisi à la main</span>}
+                                            {canChoose && (
+                                                <span className={styles.actions}>
+                                                    {row.suggested && (
+                                                        <button type="button" className={styles.action} disabled={busy} onClick={() => chooseMandate(row, row.mandateId)}>
+                                                            Confirmer ce mandat
+                                                        </button>
+                                                    )}
+                                                    {(row.note || row.linked) && (
+                                                        <button type="button" className={styles.action} disabled={busy} onClick={() => openPicker(row)}>
+                                                            {row.mandateId ? 'Changer de mandat' : 'Choisir le mandat'}
+                                                        </button>
+                                                    )}
+                                                    {row.note && (
+                                                        <button type="button" className={styles.action} disabled={busy} onClick={() => markDone(row)}>
+                                                            Déjà fait
+                                                        </button>
+                                                    )}
+                                                </span>
+                                            )}
+                                        </div>
                                     )}
                                 </li>
                             );
@@ -279,6 +355,24 @@ export default function PrelevementsPage() {
                         </div>
                     )}
 
+                    {manual.length > 0 && (
+                        <details className={styles.manual}>
+                            <summary>{plural(manual.length, 'commande')} marquée{manual.length > 1 ? 's' : ''} « déjà fait » à la main</summary>
+                            <ul>
+                                {manual.map((r) => (
+                                    <li key={r.orderId}>
+                                        <span>{r.customer} · commande {r.orderReference} · {euros(r.cents)}</span>
+                                        {canChoose && (
+                                            <button type="button" className={styles.action} disabled={busy} onClick={() => saveChoice(r, { action: 'done', done: false })}>
+                                                Remettre dans la liste
+                                            </button>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                    )}
+
                     <div className={styles.bar}>
                         <div className={styles.barInfo} aria-live="polite">
                             <strong className={styles.total}>{euros(total)}</strong>
@@ -289,13 +383,54 @@ export default function PrelevementsPage() {
                             type="button"
                             className={styles.send}
                             onClick={() => dialog.current.showModal()}
-                            disabled={Boolean(blocker) || isSending || isLoading}
+                            disabled={Boolean(blocker) || busy}
                         >
                             {isSending
                                 ? <><Loader2 className={styles.spinner} size={18} aria-hidden="true" /> Envoi…</>
                                 : <><Send size={18} aria-hidden="true" /> Envoyer dans Qonto</>}
                         </button>
                     </div>
+
+                    <dialog ref={picker} className={styles.dialog} aria-labelledby="choix">
+                        <h2 id="choix">Mandat de {picking?.customer}</h2>
+                        <input
+                            type="search"
+                            className={styles.search}
+                            placeholder="Nom ou référence du mandat"
+                            aria-label="Chercher un mandat"
+                            value={search}
+                            onChange={(e) => { setSearch(e.target.value); setMandateId(''); }}
+                        />
+                        <ul>
+                            {found.slice(0, MAX_OPTIONS).map((m) => (
+                                <li key={m.id}>
+                                    <label className={styles.option}>
+                                        <input type="radio" name="mandat" checked={mandateId === m.id} onChange={() => setMandateId(m.id)} />
+                                        <span className={styles.mandateText}>
+                                            <strong>{m.name || 'Sans nom'}</strong>
+                                            <code>{m.reference}</code>
+                                        </span>
+                                    </label>
+                                </li>
+                            ))}
+                        </ul>
+                        <p className={styles.meta}>
+                            {!found.length ? 'Aucun mandat validé ne correspond.'
+                                : found.length > MAX_OPTIONS ? `${MAX_OPTIONS} affichés sur ${found.length} : précisez la recherche.`
+                                    : 'Les prochaines commandes de ce client utiliseront ce mandat.'}
+                        </p>
+                        <div className={styles.dialogActions}>
+                            {picking?.linked && (
+                                <button type="button" className={styles.textButton} onClick={() => chooseMandate(picking, '')}>
+                                    Reconnaissance automatique
+                                </button>
+                            )}
+                            <button type="button" className={styles.secondary} onClick={() => picker.current.close()}>Annuler</button>
+                            <button type="button" className={styles.button} disabled={!mandateId} onClick={() => chooseMandate(picking, mandateId)}>
+                                Utiliser ce mandat
+                            </button>
+                        </div>
+                    </dialog>
 
                     <dialog ref={dialog} className={styles.dialog} aria-labelledby="confirmation">
                         <h2 id="confirmation">Créer {plural(chosen.length, 'prélèvement')} ?</h2>
