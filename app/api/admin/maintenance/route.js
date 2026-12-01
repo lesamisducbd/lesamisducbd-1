@@ -1,19 +1,20 @@
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { recordAdminAction, getClientIp } from '@/lib/auditLog';
 import { MAINTENANCE_KEY } from '@/lib/maintenance';
 
 export const dynamic = 'force-dynamic';
 
 // kv direct (et non safeKvSet) : une écriture en échec doit remonter à l'admin.
-async function requireSuperadmin() {
+async function requireAccess() {
     const session = await getSession();
-    return session?.role === 'superadmin' ? session : null;
+    return can(session?.role, 'maintenance') ? session : null;
 }
 
 export async function GET() {
-    if (!(await requireSuperadmin())) {
+    if (!(await requireAccess())) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -27,7 +28,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-    const session = await requireSuperadmin();
+    const session = await requireAccess();
     if (!session) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

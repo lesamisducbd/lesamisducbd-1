@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { safeKvGet, safeKvSet } from '@/lib/kvCache';
 import { shopToday } from '@/lib/utils/orderSlots';
 import { dailyTotals } from '@/lib/utils/revenue';
@@ -30,7 +31,7 @@ async function fetchValidOrders() {
 }
 
 export async function GET() {
-    if (!(await getSession())) {
+    if (!can((await getSession())?.role, 'analytics')) {
         return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
     }
 

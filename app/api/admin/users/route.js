@@ -1,19 +1,21 @@
 import { getSession } from '@/lib/auth';
+import { can, roleLabel, ROLES } from '@/lib/permissions';
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import crypto from 'crypto';
+import { safeKvSet } from '@/lib/kvCache';
 import { recordAdminAction, getClientIp } from '@/lib/auditLog';
 
 export async function GET() {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
         const users = await kv.get('admin_users');
         const safeUsers = Array.isArray(users) ? users.map(({ passwordHash, ...rest }) => rest) : [];
-        if (!safeUsers.some(u => u.username === 'admin')) {
+        if (!safeUsers.some(u => (u.role || 'superadmin') === 'superadmin')) {
             safeUsers.unshift({ username: 'admin', role: 'superadmin', createdAt: 'Système' });
         }
         return NextResponse.json(safeUsers);
@@ -25,7 +27,7 @@ export async function GET() {
 
 export async function POST(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -34,6 +36,10 @@ export async function POST(request) {
 
         if (!username || !password || !role) {
             return NextResponse.json({ error: 'Missing fields' }, { status: 400 });
+        }
+
+        if (!Object.hasOwn(ROLES, role)) {
+            return NextResponse.json({ error: 'Rôle inconnu' }, { status: 400 });
         }
 
         if (password.length < 8) {
@@ -62,7 +68,7 @@ export async function POST(request) {
             username: session.username,
             action: 'Création de compte',
             target: username,
-            details: `Rôle : ${role === 'superadmin' ? 'Super Admin' : 'Éditeur'}`,
+            details: `Rôle : ${roleLabel(role)}`,
             ip: getClientIp(request)
         }).catch(() => {});
 
@@ -73,14 +79,48 @@ export async function POST(request) {
     }
 }
 
+// Le rôle est inscrit dans le jeton de connexion : on déconnecte le compte modifié.
+async function changeRole(request, session, username, role) {
+    const target = String(username || '').toLowerCase();
+    if (!Object.hasOwn(ROLES, role)) {
+        return NextResponse.json({ error: 'Rôle inconnu' }, { status: 400 });
+    }
+    if (target === 'admin' || target === session.username.toLowerCase()) {
+        return NextResponse.json({ error: 'Le rôle de ce compte ne peut pas être modifié' }, { status: 400 });
+    }
+
+    const users = await kv.get('admin_users') || [];
+    const user = users.find(u => u.username?.toLowerCase() === target);
+    if (!user) {
+        return NextResponse.json({ error: 'Utilisateur introuvable' }, { status: 404 });
+    }
+
+    user.role = role;
+    user.updatedAt = new Date().toISOString();
+    await kv.set('admin_users', users);
+    await safeKvSet(`admin_session_revoked_${user.username}`, Date.now());
+
+    recordAdminAction({
+        username: session.username,
+        action: 'Changement de rôle',
+        target: user.username,
+        details: `Nouveau rôle : ${roleLabel(role)}`,
+        ip: getClientIp(request)
+    }).catch(() => {});
+
+    return NextResponse.json({ success: true });
+}
+
 export async function PATCH(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     try {
-        const { username, newPassword } = await request.json();
+        const { username, newPassword, role } = await request.json();
+
+        if (role !== undefined) return changeRole(request, session, username, role);
 
         if (!username || !newPassword) {
             return NextResponse.json({ error: 'Identifiant et nouveau mot de passe requis' }, { status: 400 });
@@ -131,7 +171,7 @@ export async function PATCH(request) {
 
 export async function DELETE(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

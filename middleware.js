@@ -4,6 +4,7 @@ import { jwtVerify } from 'jose';
 import { getJwtKey } from '@/lib/jwtKey';
 import { isMaintenanceEnabled } from '@/lib/maintenance';
 import { MAINTENANCE_HTML } from '@/lib/maintenancePage';
+import { can, requiredPermission } from '@/lib/permissions';
 
 const nextAuthMiddleware = withAuth(
     function middleware(req) {
@@ -28,14 +29,14 @@ function isMaintenanceExempt(pathname) {
         || pathname === '/robots.txt';
 }
 
-async function hasAdminToken(req) {
+async function adminPayload(req) {
     const token = req.cookies.get('admin_token')?.value;
-    if (!token) return false;
+    if (!token) return null;
     try {
-        await jwtVerify(token, getJwtKey(), { algorithms: ['HS256'] });
-        return true;
+        const { payload } = await jwtVerify(token, getJwtKey(), { algorithms: ['HS256'] });
+        return payload;
     } catch {
-        return false;
+        return null;
     }
 }
 
@@ -57,8 +58,18 @@ export default async function middleware(req) {
     const { pathname, searchParams } = req.nextUrl;
     
     // Mode maintenance : les administrateurs connectés gardent l'accès au site.
-    if (!isMaintenanceExempt(pathname) && await isMaintenanceEnabled() && !(await hasAdminToken(req))) {
+    if (!isMaintenanceExempt(pathname) && await isMaintenanceEnabled() && !(await adminPayload(req))) {
         return maintenanceResponse(pathname);
+    }
+
+    const permission = requiredPermission(pathname, req.method);
+
+    // Droits par rôle sur les API admin. Sans session, chaque route répond elle-même.
+    if (permission && pathname.startsWith('/api/')) {
+        const admin = await adminPayload(req);
+        if (admin && !can(admin.role, permission)) {
+            return NextResponse.json({ error: 'Accès non autorisé pour votre rôle' }, { status: 403 });
+        }
     }
 
     // We create a base response object. Next.js middleware allows returning this or modifying it.
@@ -93,12 +104,9 @@ export default async function middleware(req) {
         try {
             const { payload } = await jwtVerify(token, getJwtKey(), { algorithms: ['HS256'] });
             
-            // Check for superadmin routes
-            if (pathname.startsWith('/admin/users')) {
-                if (payload.role !== 'superadmin') {
-                    // Redirect non-superadmins back to the main dashboard
-                    return NextResponse.redirect(new URL('/admin/content', req.url));
-                }
+            // Page non autorisée pour ce rôle : retour au tableau de bord
+            if (permission && !can(payload.role, permission)) {
+                return NextResponse.redirect(new URL('/admin/content', req.url));
             }
             
             return NextResponse.next();

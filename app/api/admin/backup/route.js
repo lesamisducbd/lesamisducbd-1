@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { safeKvGet, safeKvSet, invalidateKvCache, purgePaths } from '@/lib/kvCache';
 import { recordAdminAction, getClientIp } from '@/lib/auditLog';
 
@@ -110,7 +111,7 @@ async function collectBackupData(username) {
 // GET: Export backup or return metadata preview
 export async function GET(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Accès réservé aux super-administrateurs' }, { status: 401 });
     }
 
@@ -155,7 +156,7 @@ export async function GET(request) {
 // POST: Restore from backup
 export async function POST(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Accès réservé aux super-administrateurs' }, { status: 401 });
     }
 

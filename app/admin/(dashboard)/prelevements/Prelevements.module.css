@@ -1,0 +1,166 @@
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.title {
+    margin: 0 0 0.5rem;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #1F4B40;
+}
+
+.subtitle {
+    margin: 0 0 1.5rem;
+    color: #64748b;
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 2rem 1.5rem;
+    background: #FFFFFF;
+    border-radius: 16px;
+}
+
+.error,
+.success,
+.info {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 10px;
+}
+
+.error {
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.success {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.info {
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.link {
+    display: block;
+    overflow-wrap: anywhere !important;
+    font-size: 0.85rem;
+}
+
+.toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.meta {
+    color: #64748b;
+    font-size: 0.8rem;
+}
+
+.tableWrap {
+    overflow-x: auto;
+    background: #FFFFFF;
+    border-radius: 16px;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table th,
+.table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: left;
+    vertical-align: top;
+}
+
+.amount {
+    white-space: nowrap;
+    font-weight: 700;
+}
+
+.blocked {
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.pret,
+.verifier,
+.bloque {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.pret {
+    color: #065f46;
+}
+
+.verifier {
+    color: #92400e;
+}
+
+.bloque {
+    color: #991b1b;
+}
+
+.footer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    justify-content: flex-end;
+    padding: 1rem 0;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.9rem 1.5rem;
+    border: none;
+    border-radius: 999px;
+    background: #1F4B40;
+    color: #FFFFFF;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.textButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 0.5rem;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { safeKvGet } from '@/lib/kvCache';
 import { revokeOtherSessions, recordAdminAction, getClientIp } from '@/lib/auditLog';
 
@@ -7,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Accès réservé aux super-administrateurs' }, { status: 401 });
     }
 
@@ -42,7 +43,7 @@ export async function GET(request) {
 
 export async function POST(request) {
     const session = await getSession();
-    if (!session || session.role !== 'superadmin') {
+    if (!session || !can(session.role, 'users')) {
         return NextResponse.json({ error: 'Accès réservé aux super-administrateurs' }, { status: 401 });
     }
 

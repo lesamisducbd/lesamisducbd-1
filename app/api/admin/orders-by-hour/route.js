@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 import { safeKvGet, safeKvSet } from '@/lib/kvCache';
 import { addDays, groupOrdersByDay, shopToday } from '@/lib/utils/orderSlots';
 
@@ -13,7 +14,7 @@ const MAX_ORDERS = 5000;
 const HISTORY_DAYS = 400;
 
 export async function GET() {
-    if (!(await getSession())) {
+    if (!can((await getSession())?.role, 'analytics')) {
         return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
     }
 

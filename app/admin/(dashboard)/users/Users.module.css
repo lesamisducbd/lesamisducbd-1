@@ -114,12 +114,15 @@
 }
 
 .userList {
+    container-type: inline-size;
     divide-y: 1px solid #f1f5f9;
 }
 
 .userRow {
     padding: 1.2rem 1.5rem;
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid #f1f5f9;
@@ -194,8 +197,44 @@
     border: 1px solid #bae6fd;
 }
 
+.roleAdmin {
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+}
+
+.roleDev {
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #f3e8ff;
+    color: #6b21a8;
+    border: 1px solid #e9d5ff;
+}
+
+.roleSelect {
+    min-width: 140px;
+    height: 36px;
+    padding: 0 0.6rem;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.8rem;
+}
+
 .userActions {
     display: flex;
+    flex-wrap: wrap;
+    margin-left: auto;
     align-items: center;
     gap: 8px;
 }
@@ -203,8 +242,11 @@
 .btnKey {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 6px 12px;
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
     background: #f1f5f9;
     color: #334155;
     border: 1px solid #cbd5e1;
@@ -224,8 +266,11 @@
 .btnRevoke {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 4px;
-    padding: 6px 12px;
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
     background: #fef2f2;
     color: #b91c1c;
     border: 1px solid #fecaca;
@@ -245,6 +290,34 @@
 .btnRevoke:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+}
+
+/* Liste étroite : actions sous l'identité, alignées après l'avatar */
+@container (max-width: 700px) {
+    .userActions {
+        width: 100%;
+        margin-left: 0;
+        padding-left: 54px;
+    }
+
+    .roleSelect {
+        flex: 1 0 100%;
+    }
+
+    .btnKey {
+        flex: 1;
+    }
+}
+
+@container (max-width: 360px) {
+    .userActions {
+        padding-left: 0;
+    }
+
+    .btnKey,
+    .btnRevoke {
+        flex: 1 0 100%;
+    }
 }
 
 /* Form Styles */

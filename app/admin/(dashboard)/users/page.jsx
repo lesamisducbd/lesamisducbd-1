@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import styles from './Users.module.css';
+import { ROLES, roleLabel } from '@/lib/permissions';
 import { 
     Key, ShieldCheck, Lock, Eye, EyeOff, Sparkles, 
     Check, X, UserPlus, Trash2, Users, AlertCircle, 
@@ -11,6 +12,15 @@ import {
     Monitor, Smartphone, Tablet, Laptop, Activity, History,
     ShieldAlert, LogOut, XCircle
 } from 'lucide-react';
+
+const ROLE_HINTS = {
+    superadmin: 'Accès total',
+    admin: 'Tout sauf comptes, sauvegardes et maintenance',
+    editor: 'Contenu, pages, produits, professionnels',
+    dev: 'Accès technique, sans création de prélèvements',
+};
+
+const ROLE_CLASSES = { superadmin: 'roleSuperadmin', admin: 'roleAdmin', editor: 'roleEditor', dev: 'roleDev' };
 
 /* ── Password Security Evaluator ── */
 function evaluatePassword(pwd) {
@@ -466,6 +476,26 @@ export default function AdminUsers() {
         }
     };
 
+    const handleChangeRole = async (username, role) => {
+        if (!confirm(`Passer "${username}" en ${roleLabel(role)} ? Le compte devra se reconnecter.`)) return;
+        setError('');
+
+        try {
+            const res = await fetch('/api/admin/users', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, role })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Erreur lors du changement de rôle');
+
+            setUsers(prev => prev.map(u => u.username === username ? { ...u, role, updatedAt: new Date().toISOString() } : u));
+            showSuccess(`"${username}" est maintenant ${roleLabel(role)}.`);
+        } catch (err) {
+            setError(err.message);
+        }
+    };
+
     const handleDelete = async (username) => {
         if (!confirm(`Voulez-vous vraiment révoquer l'accès pour "${username}" ?`)) return;
         
@@ -582,8 +612,8 @@ export default function AdminUsers() {
                                             <div>
                                                 <div className={styles.username}>
                                                     {user.username}
-                                                    <span className={user.role === 'superadmin' ? styles.roleSuperadmin : styles.roleEditor}>
-                                                        {user.role === 'superadmin' ? 'Super Admin' : 'Éditeur'}
+                                                    <span className={styles[ROLE_CLASSES[user.role]] || styles.roleEditor}>
+                                                        {roleLabel(user.role)}
                                                     </span>
                                                 </div>
                                                 <div className={styles.meta}>
@@ -601,6 +631,19 @@ export default function AdminUsers() {
                                         </div>
 
                                         <div className={styles.userActions}>
+                                            {!isSystemAdmin && (
+                                                <select
+                                                    value={user.role}
+                                                    onChange={e => handleChangeRole(user.username, e.target.value)}
+                                                    className={styles.roleSelect}
+                                                    aria-label={`Rôle de ${user.username}`}
+                                                >
+                                                    {Object.entries(ROLES).map(([value, label]) => (
+                                                        <option key={value} value={value}>{label}</option>
+                                                    ))}
+                                                </select>
+                                            )}
+
                                             <button 
                                                 onClick={() => handleOpenEditPassword(user)}
                                                 className={styles.btnKey}
@@ -696,8 +739,9 @@ export default function AdminUsers() {
                                     onChange={e => setNewRole(e.target.value)}
                                     className={styles.select}
                                 >
-                                    <option value="editor">Éditeur (Gestion du site & contenu)</option>
-                                    <option value="superadmin">Super Admin (Accès total)</option>
+                                    {Object.entries(ROLES).map(([value, label]) => (
+                                        <option key={value} value={value}>{label} ({ROLE_HINTS[value]})</option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -1246,7 +1290,7 @@ export default function AdminUsers() {
                                             {editUser.username}
                                         </div>
                                         <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                                            {editUser.role === 'superadmin' ? 'Super Admin' : 'Éditeur'}
+                                            {roleLabel(editUser.role)}
                                         </div>
                                     </div>
                                 </div>

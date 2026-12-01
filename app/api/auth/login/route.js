@@ -89,8 +89,9 @@ export async function POST(request) {
     }
 
     // 2. Master Emergency Fallback Check (ENV credentials)
-    const adminExistsInDb = dbUsers && dbUsers.some(u => u?.username?.toLowerCase() === 'admin');
-    if (!kvAvailable || (!adminExistsInDb && username.toLowerCase() === 'admin')) {
+    // L'accès de secours « admin » ne sert que s'il n'existe aucun Super Admin en base.
+    const hasSuperadmin = dbUsers && dbUsers.some(u => (u?.role || 'superadmin') === 'superadmin');
+    if (!kvAvailable || !hasSuperadmin) {
         // Pas de mot de passe par défaut : sans ADMIN_PASSWORD (ou s'il vaut l'ancien défaut public), pas d'accès de secours
         const envAdminPassword = process.env.ADMIN_PASSWORD;
         if (envAdminPassword && envAdminPassword !== 'admin123' && username.toLowerCase() === 'admin' && password === envAdminPassword) {

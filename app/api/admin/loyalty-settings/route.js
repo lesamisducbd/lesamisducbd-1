@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { kv } from '@vercel/kv';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 const SETTINGS_KEY = 'loyalty_settings_v1';
@@ -38,7 +39,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
-    if (!(await getSession())) {
+    if (!can((await getSession())?.role, 'loyalty')) {
         return NextResponse.json({ error: 'Non autorisé' }, { status: 401 });
     }
 

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import styles from './AdminLayout.module.css';
 import LogoutButton from './LogoutButton';
 import { getSession } from '@/lib/auth';
+import { can } from '@/lib/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,19 @@ export default async function DashboardLayout({ children }) {
                     <Link href="/admin/builder" className={styles.link}>Page Builder</Link>
                     <Link href="/admin/products" className={styles.link}>Produits</Link>
                     <Link href="/admin/partners" className={styles.link}>Professionnels</Link>
-                    <Link href="/admin/loyalty" className={styles.link}>Fidélité & VIP</Link>
-                    <Link href="/admin/analytics" className={styles.link}>Statistiques</Link>
-                    {session?.role === 'superadmin' && (
+                    {can(session?.role, 'loyalty') && (
+                        <Link href="/admin/loyalty" className={styles.link}>Fidélité & VIP</Link>
+                    )}
+                    {can(session?.role, 'analytics') && (
+                        <Link href="/admin/analytics" className={styles.link}>Statistiques</Link>
+                    )}
+                    {can(session?.role, 'debits') && (
+                        <Link href="/admin/prelevements" className={styles.link}>Prélèvements</Link>
+                    )}
+                    {can(session?.role, 'users') && (
                         <Link href="/admin/users" className={styles.link}>Accès & Sécurité</Link>
                     )}
-                    {session?.role === 'superadmin' && (
+                    {can(session?.role, 'maintenance') && (
                         <Link href="/admin/maintenance" className={styles.link}>Maintenance</Link>
                     )}
                     <Link href="/" className={styles.link}>Voir le site</Link>
