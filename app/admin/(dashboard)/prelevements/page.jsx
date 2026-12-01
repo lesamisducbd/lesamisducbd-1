@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Ban, CheckCircle2, Eye, Link2, Loader2, RefreshCw, Send } from 'lucide-react';
+import { addDays } from '@/lib/utils/sepaMatching';
 import styles from './Prelevements.module.css';
 
 const PERIODS = [7, 15, 30, 60];
+// On charge d'un coup la plus longue période : en changer ensuite est instantané.
+const LOADED_DAYS = Math.max(...PERIODS);
 const BATCH = 20;
 const STATUS = {
     pret: { label: 'Prêt', filter: 'Prêts', Icon: CheckCircle2 },
@@ -47,7 +50,7 @@ export default function PrelevementsPage() {
         setIsLoading(true);
         setError('');
         try {
-            const next = await request(`/api/admin/qonto?days=${days}`);
+            const next = await request(`/api/admin/qonto?days=${LOADED_DAYS}`);
             setData(next);
             // Seules les lignes sûres, dont l'échéance est à venir, sont cochées d'office.
             setSelected(Object.fromEntries((next.rows || [])
@@ -59,7 +62,7 @@ export default function PrelevementsPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [days]);
+    }, []);
 
     useEffect(() => { load(); }, [load]);
 
@@ -72,8 +75,10 @@ export default function PrelevementsPage() {
         }
     };
 
-    const rows = (data?.rows || []).filter((r) => r.status !== 'fait');
-    const doneCount = (data?.rows || []).length - rows.length;
+    const since = data?.today ? addDays(data.today, -days) : '';
+    const inPeriod = (data?.rows || []).filter((r) => r.invoiceDate >= since);
+    const rows = inPeriod.filter((r) => r.status !== 'fait');
+    const doneCount = inPeriod.length - rows.length;
     const shown = filter ? rows.filter((r) => r.status === filter) : rows;
     const dueDate = (row) => dates[row.orderId] ?? row.dueDate;
     const isLate = (row) => dueDate(row) <= data.today;
