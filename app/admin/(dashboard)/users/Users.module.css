@@ -59,7 +59,7 @@
     align-items: start;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
     .grid {
         grid-template-columns: 1fr;
     }
@@ -92,6 +92,11 @@
     justify-content: space-between;
     align-items: center;
     background: #fafbfc;
+}
+
+.badgeCount {
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .cardTitle {
@@ -218,7 +223,7 @@
 }
 
 .roleSelect {
-    min-width: 140px;
+    min-width: 160px;
     height: 36px;
     padding: 0 0.6rem;
     font-family: inherit;
@@ -403,6 +408,16 @@
 .select:focus {
     border-color: #1F4B40;
     box-shadow: 0 0 0 3px rgba(31, 75, 64, 0.1);
+}
+
+/* Même flèche que les statistiques : espacée du bord et identique sur tous les navigateurs */
+select.select,
+select.roleSelect {
+    -webkit-appearance: none;
+    appearance: none;
+    padding-right: 36px;
+    text-overflow: ellipsis;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23112924' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;
 }
 
 .btnPrimary {
@@ -1031,12 +1046,14 @@
     padding: 6px;
     border-radius: 12px;
     margin-bottom: 2rem;
-    overflow-x: auto;
+    flex-wrap: wrap;
     border: 1px solid #e2e8f0;
 }
 
 .tabButton {
     display: inline-flex;
+    flex: 1 1 auto;
+    justify-content: center;
     align-items: center;
     gap: 8px;
     padding: 0.65rem 1.15rem;
@@ -1049,6 +1066,27 @@
     cursor: pointer;
     transition: all 0.15s ease;
     white-space: nowrap;
+}
+
+/* Écrans moyens et petits : onglets empilés, compteur à droite */
+@media (max-width: 1200px) {
+    .tabsContainer {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+
+    .tabButton {
+        justify-content: flex-start;
+        text-align: left;
+        white-space: normal;
+    }
+
+    .tabBadge {
+        margin-left: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
 }
 
 .tabButton:hover:not(.tabButtonActive) {
@@ -1267,4 +1305,114 @@
     font-size: 0.9rem;
 }
 
+/* ── Adaptation fluide à toutes les largeurs ── */
+.grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+}
+
+@media (max-width: 1200px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.card {
+    min-width: 0;
+}
+
+.cardHeader {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cardTitle {
+    min-width: 0;
+}
+
+.cardTitle svg {
+    flex-shrink: 0;
+}
+
+.backupGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+
+.backupStatsGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.statTileLabel {
+    white-space: normal;
+}
+
+/* globals.css impose nowrap + min-content aux boutons */
+.btnDownloadBackup {
+    white-space: normal;
+    min-width: 0;
+}
+
+@media (max-width: 480px) {
+    .cardHeader,
+    .cardBody {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .userRow {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+}
+
+/* Tableaux de sécurité : une fiche par ligne quand la place manque */
+.tableContainer {
+    container-type: inline-size;
+}
+
+@container (max-width: 800px) {
+    .securityTable,
+    .securityTable tbody,
+    .securityTable tr,
+    .securityTable td {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .securityTable thead {
+        display: none;
+    }
+
+    .securityTable tr {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .securityTable td {
+        display: grid;
+        grid-template-columns: 96px minmax(0, 1fr);
+        justify-items: start;
+        gap: 10px;
+        padding: 3px 0;
+        border: none;
+        max-width: none !important;
+        white-space: normal !important;
+    }
+
+    .securityTable td[data-label]::before {
+        content: attr(data-label);
+        color: #94a3b8;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .securityTable td[colspan] {
+        display: block;
+    }
+
+    .securityTable td code {
+        overflow-wrap: anywhere !important;
+    }
+}
 

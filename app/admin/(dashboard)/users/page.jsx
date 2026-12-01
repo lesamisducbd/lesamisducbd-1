@@ -850,7 +850,7 @@ export default function AdminUsers() {
                                 <tbody>
                                     {authLogs.map((log) => (
                                         <tr key={log.id}>
-                                            <td>
+                                            <td data-label="Statut">
                                                 {log.success ? (
                                                     <span className={styles.statusBadgeSuccess}>
                                                         <CheckCircle2 size={13} /> Succès
@@ -861,21 +861,21 @@ export default function AdminUsers() {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                                            <td data-label="Date & Heure" style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
                                                 {new Date(log.timestamp).toLocaleString('fr-FR')}
                                             </td>
-                                            <td style={{ fontWeight: 700, color: '#0f172a' }}>
+                                            <td data-label="Identifiant" style={{ fontWeight: 700, color: '#0f172a' }}>
                                                 {log.username}
                                             </td>
-                                            <td style={{ color: '#475569' }}>
+                                            <td data-label="Navigateur & OS" style={{ color: '#475569' }}>
                                                 {log.browser} ({log.os})
                                             </td>
-                                            <td>
+                                            <td data-label="Adresse IP">
                                                 <code style={{ fontSize: '0.82rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px' }}>
                                                     {log.ip}
                                                 </code>
                                             </td>
-                                            <td style={{ color: log.success ? '#059669' : '#dc2626', fontSize: '0.82rem', fontWeight: 500 }}>
+                                            <td data-label="Motif / Résultat" style={{ color: log.success ? '#059669' : '#dc2626', fontSize: '0.82rem', fontWeight: 500 }}>
                                                 {log.reason || (log.success ? 'Connexion réussie' : 'Mot de passe erroné')}
                                             </td>
                                         </tr>
@@ -918,22 +918,22 @@ export default function AdminUsers() {
                                 <tbody>
                                     {auditTrail.map((action) => (
                                         <tr key={action.id}>
-                                            <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                                            <td data-label="Date & Heure" style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
                                                 {new Date(action.timestamp).toLocaleString('fr-FR')}
                                             </td>
-                                            <td style={{ fontWeight: 700, color: '#0f172a' }}>
+                                            <td data-label="Auteur" style={{ fontWeight: 700, color: '#0f172a' }}>
                                                 {action.username}
                                             </td>
-                                            <td>
+                                            <td data-label="Action">
                                                 <span className={styles.actionBadge}>{action.action}</span>
                                             </td>
-                                            <td style={{ fontWeight: 600, color: '#1e293b' }}>
+                                            <td data-label="Cible" style={{ fontWeight: 600, color: '#1e293b' }}>
                                                 {action.target}
                                             </td>
-                                            <td style={{ color: '#475569', fontSize: '0.82rem', maxWidth: '320px' }}>
+                                            <td data-label="Détails" style={{ color: '#475569', fontSize: '0.82rem', maxWidth: '320px' }}>
                                                 {action.details}
                                             </td>
-                                            <td>
+                                            <td data-label="Adresse IP">
                                                 <code style={{ fontSize: '0.82rem', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px' }}>
                                                     {action.ip}
                                                 </code>
