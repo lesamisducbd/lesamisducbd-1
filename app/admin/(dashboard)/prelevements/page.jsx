@@ -33,16 +33,27 @@ const post = (body) => request('/api/admin/qonto', {
     body: JSON.stringify(body),
 });
 
+// Dernière liste lue, gardée 5 minutes pour revenir sur la page sans tout redemander à Qonto.
+// En mémoire de l'onglet seulement (données confidentielles) : un rechargement ou une déconnexion l'efface.
+const KEEP_MS = 5 * 60 * 1000;
+let kept = null;
+const recentList = () => (kept && Date.now() - kept.at < KEEP_MS ? kept.data : null);
+
+// Seules les lignes sûres, dont l'échéance est à venir, sont cochées d'office.
+const safeRows = (list) => Object.fromEntries((list?.rows || [])
+    .filter((r) => r.status === 'pret' && r.dueDate > list.today)
+    .map((r) => [r.orderId, true]));
+
 export default function PrelevementsPage() {
     const [days, setDays] = useState(30);
-    const [data, setData] = useState(null);
+    const [data, setData] = useState(recentList);
     const [filter, setFilter] = useState(null);
-    const [selected, setSelected] = useState({});
+    const [selected, setSelected] = useState(() => safeRows(recentList()));
     const [dates, setDates] = useState({});
     const [results, setResults] = useState({});
     const [error, setError] = useState('');
     const [link, setLink] = useState('');
-    const [isLoading, setIsLoading] = useState(true);
+    const [isLoading, setIsLoading] = useState(() => !recentList());
     const [isSending, setIsSending] = useState(false);
     const dialog = useRef(null);
 
@@ -51,11 +62,9 @@ export default function PrelevementsPage() {
         setError('');
         try {
             const next = await request(`/api/admin/qonto?days=${LOADED_DAYS}`);
+            kept = next.connected ? { data: next, at: Date.now() } : null;
             setData(next);
-            // Seules les lignes sûres, dont l'échéance est à venir, sont cochées d'office.
-            setSelected(Object.fromEntries((next.rows || [])
-                .filter((r) => r.status === 'pret' && r.dueDate > next.today)
-                .map((r) => [r.orderId, true])));
+            setSelected(safeRows(next));
             setDates({});
         } catch (e) {
             setError(e.message);
@@ -64,7 +73,7 @@ export default function PrelevementsPage() {
         }
     }, []);
 
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { if (!recentList()) load(); }, [load]);
 
     const connect = async () => {
         setError('');
@@ -100,6 +109,7 @@ export default function PrelevementsPage() {
         setIsSending(true);
         setError('');
         setResults({});
+        kept = null; // la liste va changer : elle ne doit plus resservir
         const collected = {};
         try {
             for (let i = 0; i < chosen.length; i += BATCH) {

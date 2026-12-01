@@ -1,6 +1,6 @@
 
 
-import { safeKvGet } from '@/lib/kvCache';
+import { freshKvGet } from '@/lib/kvCache';
 import { productService } from '@/lib/services/productService';
 import ProductDetailsClient from './ProductDetailsClient';
 import { notFound } from 'next/navigation';
@@ -45,22 +45,32 @@ export async function generateMetadata({ params }) {
 }
 
 
+// Fiche gardée en cache 1 h (purgée quand l'admin modifie un produit). La liste vide veut dire :
+// rien à la compilation, chaque fiche est créée à sa première visite.
 export const revalidate = 3600;
+export async function generateStaticParams() {
+    return [];
+}
 
 export default async function ProductPage({ params }) {
     const { slug } = await params;
 
     const [products, globalContent, overrides, hiddenIds, categoryOverrides, groupVisibility] = await Promise.all([
-        productService.getProducts().catch(() => []),
-        safeKvGet('global_content', null),
-        safeKvGet('product_overrides', null),
-        safeKvGet('hidden_products', []),
-        safeKvGet('category_overrides', {}),
-        safeKvGet('product_group_visibility', {})
+        productService.getProducts(),
+        freshKvGet('global_content', null),
+        freshKvGet('product_overrides', null),
+        freshKvGet('hidden_products', []),
+        freshKvGet('category_overrides', {}),
+        freshKvGet('product_group_visibility', {})
     ]);
 
     const hidden = Array.isArray(hiddenIds) ? hiddenIds : [];
     const catOverrides = categoryOverrides || {};
+
+    // PrestaShop muet : on lève une erreur, sinon une « page introuvable » resterait en cache 1 h.
+    if (!products.length) {
+        throw new Error('Catalogue indisponible');
+    }
 
     // Verify slug matching using explicit slug field
     const product = products.find(p => p.slug === slug);

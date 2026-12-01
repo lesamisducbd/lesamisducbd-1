@@ -1,6 +1,10 @@
 import { kv } from '@vercel/kv';
 import { NextResponse } from 'next/server';
 
+// Jour où cette instance a déjà posé la durée de vie et la date de début : inutile de les
+// renvoyer à chaque visiteur, elles coûtaient des requêtes KV.
+let visitorsSetupDay = null;
+
 export async function POST(req) {
     if (!process.env.KV_REST_API_URL || !process.env.KV_REST_API_TOKEN) {
         return NextResponse.json({ success: true, skipped: true });
@@ -16,6 +20,7 @@ export async function POST(req) {
         const totalsKey = 'analytics:totals';
 
         const pipeline = kv.pipeline();
+        let setsUpVisitors = false;
 
         if (type === 'view' && page) {
             // Increment total views
@@ -29,8 +34,11 @@ export async function POST(req) {
                 const visitorsKey = `analytics:visitors:${today}`;
                 pipeline.pfadd('analytics:visitors:total', visitorId);
                 pipeline.pfadd(visitorsKey, visitorId);
-                pipeline.expire(visitorsKey, 400 * 24 * 60 * 60);
-                pipeline.set('analytics:visitors:since', today, { nx: true });
+                if (visitorsSetupDay !== today) {
+                    pipeline.expire(visitorsKey, 400 * 24 * 60 * 60);
+                    pipeline.set('analytics:visitors:since', today, { nx: true });
+                    setsUpVisitors = true;
+                }
             }
 
             // Increment device stats
@@ -62,6 +70,7 @@ export async function POST(req) {
         }
 
         await pipeline.exec();
+        if (setsUpVisitors) visitorsSetupDay = today;
         
         return NextResponse.json({ success: true });
     } catch (error) {

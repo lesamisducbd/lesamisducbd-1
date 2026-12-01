@@ -44,6 +44,8 @@ export default function AnalyticsTracker() {
         if (currentPageRef.current.startsWith('/admin')) return;
         
         const duration = Math.round((Date.now() - startTimeRef.current) / 1000);
+        // À la fermeture, plusieurs événements se suivent : le temps n'est envoyé qu'une fois.
+        startTimeRef.current = Date.now();
         if (duration > 0 && duration < 3600) { // Ignore unrealistic times > 1h
             const pageId = getPageIdentifier(currentPageRef.current);
             // Send using sendBeacon for reliability when page unloads

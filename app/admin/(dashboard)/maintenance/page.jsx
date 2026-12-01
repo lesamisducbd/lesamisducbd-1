@@ -76,7 +76,7 @@ export default function MaintenancePage() {
 
                     <ul className={styles.notes}>
                         <li>Les visiteurs voient une page « Site en maintenance » : navigation, comptes et commandes sont bloqués.</li>
-                        <li>Le changement est effectif en 15 secondes environ.</li>
+                        <li>Le changement est effectif en 1 minute environ.</li>
                         <li>Connecté à l’admin, vous continuez à voir le site normalement. Vérifiez le résultat en navigation privée.</li>
                         <li>La boutique PrestaShop (my.lesamisducbd.fr), dont la page de paiement, n’est pas fermée par ce bouton.</li>
                     </ul>
