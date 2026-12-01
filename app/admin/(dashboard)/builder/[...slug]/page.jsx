@@ -425,11 +425,7 @@ export default function PageEditor() {
             )}
 
             {/* Main layout */}
-            <div className={styles.editorLayout} style={{ 
-                height: isFullscreen ? '100vh' : 'calc(100vh - 80px)',
-                gridTemplateColumns: isFullscreen ? '1fr' : '400px 1fr',
-                gap: isFullscreen ? '0' : '24px'
-            }}>
+            <div className={isFullscreen ? styles.editorLayoutFull : styles.editorLayout}>
 
                 {/* Col 1 — Left Sidebar (List OR Editor) */}
                 {!isFullscreen && (
@@ -652,7 +648,7 @@ export default function PageEditor() {
                 )}
 
                 {/* Col 2 — Live preview Canvas */}
-                <div style={{ overflow: 'hidden', background: '#e5e7eb', position: 'relative', borderRadius: isFullscreen ? '0' : '16px', border: isFullscreen ? 'none' : '1px solid #ddd', height: '100%', flex: 1 }}>
+                <div style={{ overflow: 'hidden', background: '#e5e7eb', position: 'relative', borderRadius: isFullscreen ? '0' : '16px', border: isFullscreen ? 'none' : '1px solid #ddd', flex: 1 }}>
                     {!isFullscreen && (
                         <div style={{ position: 'absolute', top: '12px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(0,0,0,0.6)', color: '#fff', padding: '4px 14px', borderRadius: '99px', fontSize: '0.72rem', fontWeight: 600, zIndex: 20, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <Sparkles size={13} color="#00FF94" /> <span>CANVAS INTERACTIF</span>

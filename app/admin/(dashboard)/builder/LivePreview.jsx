@@ -209,6 +209,15 @@ const LivePreview = memo(function LivePreview({
         window.addEventListener('resize', onResize);
         return () => window.removeEventListener('resize', onResize);
     }, []);
+    // Largeur réelle du panneau d'aperçu (menu latéral et panneau d'édition déduits)
+    const [rootEl, setRootEl] = useState(null);
+    const [rootWidth, setRootWidth] = useState(0);
+    useEffect(() => {
+        if (!rootEl) return;
+        const observer = new ResizeObserver(([entry]) => setRootWidth(entry.contentRect.width));
+        observer.observe(rootEl);
+        return () => observer.disconnect();
+    }, [rootEl]);
     const [desktopSize, setDesktopSize] = useState({ width: 1280, height: 800, label: 'MacBook Air' });
     const [mobileSize, setMobileSize] = useState({ width: 390, height: 844, label: 'iPhone 14' });
     const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -272,7 +281,7 @@ const LivePreview = memo(function LivePreview({
     let scaledHeight = 0;
 
     if (previewMode === 'desktop') {
-        const containerWidth = viewport.w - 500;
+        const containerWidth = rootWidth || viewport.w - 500;
         const containerHeight = viewport.h - 320;
         const scaleX = (containerWidth - 60) / (desktopSize.width + 24);
         const scaleY = (containerHeight - 60) / (desktopSize.height + 36);
@@ -292,7 +301,7 @@ const LivePreview = memo(function LivePreview({
             overflow: 'hidden'
         };
     } else if (previewMode === 'mobile') {
-        const containerWidth = viewport.w - 500;
+        const containerWidth = rootWidth || viewport.w - 500;
         const containerHeight = viewport.h - 320;
         const scaleX = (containerWidth - 40) / (mobileSize.width + 28);
         const scaleY = (containerHeight - 40) / (mobileSize.height + 28);
@@ -314,9 +323,9 @@ const LivePreview = memo(function LivePreview({
     }
 
     return (
-        <div style={{ height: '100%', overflowY: 'auto', background: '#e5e7eb', position: 'relative' }}>
+        <div ref={setRootEl} style={{ height: '100%', overflowY: 'auto', background: '#e5e7eb', position: 'relative' }}>
             <div style={{ position: 'sticky', top: '12px', left: '0', right: '0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', zIndex: 50, pointerEvents: 'none' }}>
-                <div style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)', padding: '6px', borderRadius: '99px', display: 'flex', gap: '6px', pointerEvents: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', alignItems: 'center' }}>
+                <div style={{ background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(10px)', padding: '6px', borderRadius: '24px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: 'calc(100% - 16px)', gap: '6px', pointerEvents: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', alignItems: 'center' }}>
                     <button onClick={() => setPreviewMode('desktop')} style={{ background: previewMode === 'desktop' ? '#fff' : 'transparent', color: previewMode === 'desktop' ? '#000' : '#fff', border: 'none', padding: '6px 16px', borderRadius: '99px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Monitor size={14} /> PC (Mac)</button>
                     <button onClick={() => setPreviewMode('mobile')} style={{ background: previewMode === 'mobile' ? '#fff' : 'transparent', color: previewMode === 'mobile' ? '#000' : '#fff', border: 'none', padding: '6px 16px', borderRadius: '99px', fontSize: '0.8rem', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', display: 'inline-flex', alignItems: 'center', gap: '6px' }}><Smartphone size={14} /> Mobile (iPhone)</button>
                     
