@@ -2,6 +2,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { LogOut } from 'lucide-react';
 import styles from './AdminLayout.module.css';
 
 export default function LogoutButton() {
@@ -18,6 +19,7 @@ export default function LogoutButton() {
 
     return (
         <button onClick={handleLogout} className={styles.logoutBtn}>
+            <LogOut size={18} />
             Déconnexion
         </button>
     );

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, FileText, ShoppingBag, BarChart3, Settings, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronDown, FileText, ShoppingBag, BarChart3, Settings, PanelLeftClose, PanelLeftOpen, ExternalLink } from 'lucide-react';
 import styles from './AdminLayout.module.css';
 import LogoutButton from './LogoutButton';
 
@@ -104,7 +104,10 @@ export default function AdminShell({ sections, initialHidden, initialClosed, chi
                         );
                     })}
                     <div className={styles.navFooter}>
-                        <Link href="/" className={styles.link}>Voir le site</Link>
+                        <Link href="/" className={styles.link}>
+                            <ExternalLink size={18} />
+                            Voir le site
+                        </Link>
                         <LogoutButton />
                     </div>
                 </nav>
