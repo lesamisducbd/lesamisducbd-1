@@ -398,11 +398,9 @@ export default function PrelevementsPage() {
                                                             Confirmer ce mandat
                                                         </button>
                                                     )}
-                                                    {(row.note || row.linked) && (
-                                                        <button type="button" className={styles.action} disabled={busy} onClick={() => openPicker(row)}>
-                                                            {row.mandateId ? 'Changer de mandat' : 'Choisir le mandat'}
-                                                        </button>
-                                                    )}
+                                                    <button type="button" className={styles.action} disabled={busy} onClick={() => openPicker(row)}>
+                                                        {row.mandateId ? 'Changer de mandat' : 'Choisir le mandat'}
+                                                    </button>
                                                     <button type="button" className={styles.action} disabled={busy} onClick={() => markDone(row)}>
                                                         Déjà fait
                                                     </button>
