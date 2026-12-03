@@ -239,6 +239,37 @@
     cursor: pointer;
 }
 
+/* « Déjà fait » pour toutes les factures jusqu'à une date */
+.until {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    margin-bottom: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 18px;
+    background: #FFFFFF;
+}
+
+.untilDate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.untilDate input {
+    height: 38px;
+    padding: 0 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: var(--ink);
+}
+
 /* Lignes */
 .list {
     display: flex;
@@ -414,6 +445,11 @@
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: 0.5rem;
+}
+
+/* Ligne sans message : les boutons n'ajoutent pas un second espace. */
+.actions:first-child {
+    margin-top: 0;
 }
 
 .action {

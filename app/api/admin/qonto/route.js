@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const MAX_BATCH = 20;
+const MAX_DONE = 500;
 const PERIODS = [7, 15, 30, 60];
 // Garde-fou : tant que cette variable n'est pas activée, la page ne fait que lire.
 const creationEnabled = () => process.env.QONTO_CREATION_ENABLED === '1';
@@ -51,17 +52,22 @@ export async function GET(request) {
 
 // « link » : mandat à utiliser pour le client d'une commande (mandateId vide : reconnaissance automatique).
 // « done » : commande déjà prélevée (done false : la remettre dans la liste).
+// Avec « orderIds », plusieurs commandes sont marquées en une fois.
 async function saveChoice(request, session, body) {
-    const orderId = Number(body.orderId);
+    const several = body.action === 'done' && body.done && Array.isArray(body.orderIds);
+    const ids = (several ? body.orderIds : [body.orderId]).map(Number);
+    const [orderId] = ids;
     const stamp = { by: session.username, at: new Date().toISOString() };
     const invalid = () => NextResponse.json({ error: 'Demande invalide' }, { status: 400 });
-    if (!Number.isInteger(orderId) || orderId <= 0) return invalid();
+    if (!ids.length || ids.length > MAX_DONE || !ids.every((id) => Number.isInteger(id) && id > 0)) return invalid();
 
     let action;
     if (body.action === 'done') {
-        if (body.done) await kv.hset(DONE_KEY, { [orderId]: stamp });
+        if (body.done) await kv.hset(DONE_KEY, Object.fromEntries(ids.map((id) => [id, stamp])));
         else await kv.hdel(DONE_KEY, String(orderId));
-        action = body.done ? 'Prélèvement marqué déjà fait' : 'Prélèvement remis dans la liste';
+        action = !body.done ? 'Prélèvement remis dans la liste'
+            : several ? `Prélèvements marqués déjà faits : ${ids.length}`
+                : 'Prélèvement marqué déjà fait';
     } else {
         const mandateId = body.mandateId || '';
         if (typeof mandateId !== 'string' || !/^[\w-]{0,64}$/.test(mandateId)) return invalid();
@@ -73,7 +79,7 @@ async function saveChoice(request, session, body) {
         action = mandateId ? 'Mandat choisi pour un client' : 'Choix de mandat retiré';
     }
 
-    await recordAdminAction({ username: session.username, action, target: String(orderId), ip: getClientIp(request) });
+    await recordAdminAction({ username: session.username, action, target: ids.join(', '), ip: getClientIp(request) });
     return NextResponse.json({ ok: true });
 }
 

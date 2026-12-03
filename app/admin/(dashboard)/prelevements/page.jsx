@@ -58,6 +58,7 @@ export default function PrelevementsPage() {
     const [picking, setPicking] = useState(null);
     const [search, setSearch] = useState('');
     const [mandateId, setMandateId] = useState('');
+    const [doneUntil, setDoneUntil] = useState('');
     const dialog = useRef(null);
     const picker = useRef(null);
 
@@ -83,20 +84,30 @@ export default function PrelevementsPage() {
     useEffect(() => { if (!recentList()) load(); }, [load]);
 
     // Choix du mandat ou « déjà fait » : enregistré sur le serveur, puis la liste est relue.
-    const saveChoice = async (row, body) => {
+    const save = async (body, changed) => {
         setIsSaving(true);
         setError('');
         try {
-            await post({ orderId: row.orderId, ...body });
+            await post(body);
             kept = null;
-            // Les lignes de ce client peuvent changer : leurs cases repassent à la règle par défaut.
-            const same = new Set(data.rows.filter((r) => r.customerId === row.customerId).map((r) => r.orderId));
+            // Les lignes des clients concernés peuvent changer : leurs cases repassent à la règle par défaut.
+            const customers = new Set(changed.map((r) => r.customerId));
+            const same = new Set(data.rows.filter((r) => customers.has(r.customerId)).map((r) => r.orderId));
             setSelected((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !same.has(Number(id)))));
             await load(true);
         } catch (e) {
             setError(e.message);
         } finally {
             setIsSaving(false);
+        }
+    };
+
+    const saveChoice = (row, body) => save({ orderId: row.orderId, ...body }, [row]);
+
+    // Porte sur toute la liste chargée (60 jours), quels que soient la période et le filtre affichés.
+    const markDoneUntil = (list) => {
+        if (window.confirm(`Marquer ${plural(list.length, 'commande')} « déjà fait » ?\nFactures jusqu’au ${frDate(doneUntil)} sur les ${LOADED_DAYS} derniers jours : ${euros(sum(list))}.\nPrêtes, à vérifier et bloquées comprises. Rien n’est envoyé à Qonto.`)) {
+            save({ action: 'done', done: true, orderIds: list.map((r) => r.orderId) }, list);
         }
     };
 
@@ -139,6 +150,8 @@ export default function PrelevementsPage() {
     const isChosen = (row) => row.status !== 'bloque'
         && (selected[row.orderId] ?? (row.status === 'pret' && row.dueDate > data.today));
     const canChoose = Boolean(data?.canCreate);
+    const pending = (data?.rows || []).filter((r) => r.status !== 'fait');
+    const older = doneUntil ? pending.filter((r) => r.invoiceDate <= doneUntil) : [];
     const busy = isLoading || isSaving || isSending;
     const found = (data?.mandateOptions || []).filter((m) => simple(`${m.name} ${m.reference}`).includes(simple(search)));
     const chosen = rows.filter(isChosen);
@@ -268,6 +281,19 @@ export default function PrelevementsPage() {
                         {filter && <button type="button" className={styles.textButton} onClick={() => setFilter(null)}>Tout afficher</button>}
                     </p>
 
+                    {canChoose && pending.length > 0 && (
+                        <div className={styles.until}>
+                            <label className={styles.untilDate}>
+                                Déjà prélevées pour les factures jusqu’au
+                                <input type="date" value={doneUntil} max={data.today} onChange={(e) => setDoneUntil(e.target.value)} />
+                            </label>
+                            <button type="button" className={styles.action} disabled={busy || !older.length} onClick={() => markDoneUntil(older)}>
+                                {older.length ? `Marquer ${plural(older.length, 'commande')} « déjà fait »`
+                                    : doneUntil ? 'Aucune commande à marquer' : 'Choisissez une date'}
+                            </button>
+                        </div>
+                    )}
+
                     <ul className={styles.list} aria-busy={isLoading}>
                         {shown.map((row) => {
                             const { label, Icon } = STATUS[row.status];
@@ -317,7 +343,7 @@ export default function PrelevementsPage() {
                                     </div>
                                     <strong className={styles.amount}>{euros(row.cents)}</strong>
                                     <span className={styles.status}><Icon size={16} aria-hidden="true" /> {label}</span>
-                                    {(row.note || late || row.linked) && (
+                                    {(row.note || late || row.linked || canChoose) && (
                                         <div className={styles.note}>
                                             {row.note && <span>{row.note}</span>}
                                             {late && <span>Date dépassée : choisissez-en une autre.</span>}
@@ -334,11 +360,9 @@ export default function PrelevementsPage() {
                                                             {row.mandateId ? 'Changer de mandat' : 'Choisir le mandat'}
                                                         </button>
                                                     )}
-                                                    {row.note && (
-                                                        <button type="button" className={styles.action} disabled={busy} onClick={() => markDone(row)}>
-                                                            Déjà fait
-                                                        </button>
-                                                    )}
+                                                    <button type="button" className={styles.action} disabled={busy} onClick={() => markDone(row)}>
+                                                        Déjà fait
+                                                    </button>
                                                 </span>
                                             )}
                                         </div>
