@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, Ban, CheckCircle2, Eye, Link2, Loader2, RefreshCw, Send } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Ban, CheckCircle2, Eye, Link2, Loader2, RefreshCw, Search, Send, X } from 'lucide-react';
 import { addDays } from '@/lib/utils/sepaMatching';
+import { search as fuzzy } from '@/lib/utils/fuzzySearch';
 import styles from './Prelevements.module.css';
 
 const PERIODS = [7, 15, 30, 60];
@@ -14,7 +15,19 @@ const STATUS = {
     verifier: { label: 'À vérifier', filter: 'À vérifier', Icon: AlertTriangle },
     bloque: { label: 'Bloqué', filter: 'Bloqués', Icon: Ban },
 };
-const euros = (cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+const byName = (a, b) => a.customer.localeCompare(b.customer, 'fr', { sensitivity: 'base' });
+const byDate = (a, b) => a.invoiceDate.localeCompare(b.invoiceDate) || a.orderId - b.orderId;
+const SORTS = {
+    ancien: { label: 'Date : plus anciennes', compare: byDate },
+    recent: { label: 'Date : plus récentes', compare: (a, b) => byDate(b, a) },
+    az: { label: 'Nom : A à Z', compare: byName },
+    za: { label: 'Nom : Z à A', compare: (a, b) => byName(b, a) },
+    cher: { label: 'Montant : plus élevés', compare: (a, b) => b.cents - a.cents || byDate(a, b) },
+    petit: { label: 'Montant : plus petits', compare: (a, b) => a.cents - b.cents || byDate(a, b) },
+};
+const describeRow = (r) => ({ names: [r.customer, r.qontoName], refs: [r.orderReference, r.mandateReference], cents: r.cents });
+const describeMandate = (m) => ({ names: [m.name], refs: [m.reference] });
+const euros =(cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const frDate = (iso) => iso.split('-').reverse().join('/');
 const sum = (list) => list.reduce((total, r) => total + r.cents, 0);
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
@@ -40,12 +53,13 @@ let kept = null;
 const recentList = () => (kept && Date.now() - kept.at < KEEP_MS ? kept.data : null);
 
 const MAX_OPTIONS = 30;
-const simple = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function PrelevementsPage() {
     const [days, setDays] = useState(30);
     const [data, setData] = useState(recentList);
     const [filter, setFilter] = useState(null);
+    const [query, setQuery] = useState('');
+    const [sort, setSort] = useState('ancien');
     // Ce que la personne a coché ou décoché elle-même ; le reste suit la règle par défaut.
     const [selected, setSelected] = useState({});
     const [dates, setDates] = useState({});
@@ -143,7 +157,11 @@ export default function PrelevementsPage() {
     const rows = inPeriod.filter((r) => r.status !== 'fait');
     const manual = inPeriod.filter((r) => r.manual);
     const doneCount = inPeriod.length - rows.length;
-    const shown = filter ? rows.filter((r) => r.status === filter) : rows;
+    const filtered = filter ? rows.filter((r) => r.status === filter) : rows;
+    // Le tri choisi, puis la recherche qui remonte les correspondances les plus proches.
+    const shown = fuzzy([...filtered].sort(SORTS[sort].compare), query, describeRow);
+    const narrowed = Boolean(filter || query.trim());
+    const showAll = () => { setFilter(null); setQuery(''); };
     const dueDate = (row) => dates[row.orderId] ?? row.dueDate;
     const isLate = (row) => dueDate(row) <= data.today;
     // Cochées d'office : seulement les lignes sûres dont l'échéance est à venir.
@@ -153,8 +171,9 @@ export default function PrelevementsPage() {
     const pending = (data?.rows || []).filter((r) => r.status !== 'fait');
     const older = doneUntil ? pending.filter((r) => r.invoiceDate <= doneUntil) : [];
     const busy = isLoading || isSaving || isSending;
-    const found = (data?.mandateOptions || []).filter((m) => simple(`${m.name} ${m.reference}`).includes(simple(search)));
+    const found = fuzzy(data?.mandateOptions || [], search, describeMandate);
     const chosen = rows.filter(isChosen);
+    const hidden = chosen.filter((r) => !shown.includes(r)).length;
     const total = sum(chosen);
     const lateCount = data?.connected ? chosen.filter(isLate).length : 0;
 
@@ -276,9 +295,28 @@ export default function PrelevementsPage() {
                         })}
                     </div>
 
-                    <p className={styles.count}>
-                        {filter ? `${shown.length} affichées sur ${rows.length}` : `${rows.length} à traiter`} · {doneCount} déjà dans Qonto
-                        {filter && <button type="button" className={styles.textButton} onClick={() => setFilter(null)}>Tout afficher</button>}
+                    <div className={styles.finder}>
+                        <label className={styles.finderSearch}>
+                            <Search size={18} aria-hidden="true" />
+                            <span className={styles.srOnly}>Chercher une commande</span>
+                            <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nom, montant ou référence" autoComplete="off" />
+                            {query && (
+                                <button type="button" className={styles.clear} onClick={() => setQuery('')} aria-label="Effacer la recherche">
+                                    <X size={16} aria-hidden="true" />
+                                </button>
+                            )}
+                        </label>
+                        <label className={styles.sort}>
+                            <span>Trier</span>
+                            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                                {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+                            </select>
+                        </label>
+                    </div>
+
+                    <p className={styles.count} aria-live="polite">
+                        {narrowed ? `${shown.length} affichée${shown.length > 1 ? 's' : ''} sur ${rows.length}` :`${rows.length} à traiter`} · {doneCount} déjà dans Qonto
+                        {narrowed && <button type="button" className={styles.textButton} onClick={showAll}>Tout afficher</button>}
                     </p>
 
                     {canChoose && pending.length > 0 && (
@@ -286,6 +324,11 @@ export default function PrelevementsPage() {
                             <label className={styles.untilDate}>
                                 Déjà prélevées pour les factures jusqu’au
                                 <input type="date" value={doneUntil} max={data.today} onChange={(e) => setDoneUntil(e.target.value)} />
+                                {doneUntil && (
+                                    <button type="button" className={styles.clear} onClick={() => setDoneUntil('')} aria-label="Enlever la date">
+                                        <X size={16} aria-hidden="true" />
+                                    </button>
+                                )}
                             </label>
                             <button type="button" className={styles.action} disabled={busy || !older.length} onClick={() => markDoneUntil(older)}>
                                 {older.length ? `Marquer ${plural(older.length, 'commande')} « déjà fait »`
@@ -375,7 +418,7 @@ export default function PrelevementsPage() {
                     {!shown.length && (
                         <div className={styles.empty}>
                             <CheckCircle2 size={32} aria-hidden="true" />
-                            <p>{filter ? 'Aucune ligne dans cet état.' : 'Tout est à jour : rien à prélever sur cette période.'}</p>
+                            <p>{query.trim() ? 'Aucune ligne ne correspond sur cette période.' : filter ? 'Aucune ligne dans cet état.' : 'Tout est à jour : rien à prélever sur cette période.'}</p>
                         </div>
                     )}
 
@@ -400,7 +443,10 @@ export default function PrelevementsPage() {
                     <div className={styles.bar}>
                         <div className={styles.barInfo} aria-live="polite">
                             <strong className={styles.total}>{euros(total)}</strong>
-                            <span>{plural(chosen.length, 'prélèvement')} coché{chosen.length > 1 ? 's' : ''}</span>
+                            <span>
+                                {plural(chosen.length, 'prélèvement')} coché{chosen.length > 1 ? 's' : ''}
+                                {hidden > 0 && ` dont ${hidden} non affiché${hidden > 1 ? 's' : ''}`}
+                            </span>
                             {blocker && <span className={styles.blocker}>{blocker}</span>}
                         </div>
                         <button

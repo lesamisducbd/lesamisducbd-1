@@ -239,6 +239,93 @@
     cursor: pointer;
 }
 
+/* Recherche et tri */
+.finder {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+}
+
+.finderSearch,
+.sort {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 48px;
+    padding: 0 0.6rem 0 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #FFFFFF;
+}
+
+.finderSearch {
+    flex: 1 1 260px;
+}
+
+.finderSearch svg {
+    flex-shrink: 0;
+}
+
+.finderSearch input {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+}
+
+.finderSearch:focus-within {
+    outline: 3px solid #0b7a53;
+    outline-offset: 2px;
+}
+
+.sort span {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.sort select {
+    flex: 1;
+    height: 40px;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sort select:focus-visible {
+    outline: 3px solid #0b7a53;
+    border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+    .sort {
+        flex: 1 1 100%;
+    }
+}
+
+/* Croix pour effacer la recherche ou la date */
+.clear {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: #eef7f3;
+    color: var(--ink);
+    cursor: pointer;
+}
+
 /* « Déjà fait » pour toutes les factures jusqu'à une date */
 .until {
     display: flex;
