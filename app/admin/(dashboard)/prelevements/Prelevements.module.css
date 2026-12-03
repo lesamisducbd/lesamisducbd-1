@@ -272,14 +272,27 @@
     min-width: 0;
     height: 44px;
     border: none;
-    outline: none;
     background: transparent;
     color: var(--ink);
 }
 
-.finderSearch:focus-within {
-    outline: 3px solid #0b7a53;
-    outline-offset: 2px;
+/* Un seul contour, sur toute la pastille : jamais un second autour du champ ou de la liste. */
+.container .finderSearch input,
+.container .finderSearch input:focus-visible,
+.container .sort select:focus-visible {
+    outline: none;
+}
+
+.finderSearch,
+.sort {
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.finderSearch:focus-within,
+.sort:focus-within {
+    border-color: #0b7a53;
+    box-shadow: 0 0 0 3px rgba(11, 122, 83, 0.18);
+    outline: 2px solid transparent;
 }
 
 .sort span {
@@ -297,11 +310,6 @@
     font: inherit;
     font-weight: 700;
     cursor: pointer;
-}
-
-.sort select:focus-visible {
-    outline: 3px solid #0b7a53;
-    border-radius: 8px;
 }
 
 @media (max-width: 600px) {
