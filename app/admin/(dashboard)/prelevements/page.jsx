@@ -368,7 +368,7 @@ export default function PrelevementsPage() {
                                     </div>
                                     <div className={styles.dates}>
                                         <span className={styles.date}>
-                                            <span className={styles.meta}>Facture</span>
+                                            <span className={styles.meta}>{row.noInvoice ? 'Commande' : 'Facture'}</span>
                                             <span className={styles.dateValue}>{frDate(row.invoiceDate)}</span>
                                         </span>
                                         <ArrowRight size={16} aria-hidden="true" />
