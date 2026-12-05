@@ -26,7 +26,9 @@ const SORTS = {
     petit: { label: 'Montant : plus petits', compare: (a, b) => a.cents - b.cents || byDate(a, b) },
 };
 const describeRow = (r) => ({ names: [r.customer, r.qontoName], refs: [r.orderReference, r.mandateReference], cents: r.cents });
-const describeMandate = (m) => ({ names: [m.name], refs: [m.reference] });
+const describeOther = (r) => ({ names: [r.customer], refs: [r.orderReference], cents: r.cents });
+const VIEWS = { debits: 'Prélèvements', autres: 'Virements et chèques' };
+const describeMandate =(m) => ({ names: [m.name], refs: [m.reference] });
 const euros =(cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const frDate = (iso) => iso.split('-').reverse().join('/');
 const sum = (list) => list.reduce((total, r) => total + r.cents, 0);
@@ -55,6 +57,7 @@ const recentList = () => (kept && Date.now() - kept.at < KEEP_MS ? kept.data : n
 const MAX_OPTIONS = 30;
 
 export default function PrelevementsPage() {
+    const [view, setView] = useState('debits');
     const [days, setDays] = useState(30);
     const [data, setData] = useState(recentList);
     const [filter, setFilter] = useState(null);
@@ -160,6 +163,9 @@ export default function PrelevementsPage() {
     const filtered = filter ? rows.filter((r) => r.status === filter) : rows;
     // Le tri choisi, puis la recherche qui remonte les correspondances les plus proches.
     const shown = fuzzy([...filtered].sort(SORTS[sort].compare), query, describeRow);
+    const isDebits = view === 'debits';
+    const others = (data?.others || []).filter((r) => r.invoiceDate >= since);
+    const shownOthers = fuzzy([...others].sort(SORTS[sort].compare), query, describeOther);
     const narrowed = Boolean(filter || query.trim());
     const showAll = () => { setFilter(null); setQuery(''); };
     const dueDate = (row) => dates[row.orderId] ?? row.dueDate;
@@ -223,7 +229,7 @@ export default function PrelevementsPage() {
                             <span className={styles.badge}><Eye size={16} aria-hidden="true" /> Lecture seule</span>
                         )}
                         <fieldset className={styles.periods} disabled={isSending}>
-                            <legend className={styles.srOnly}>Période des factures, en jours</legend>
+                            <legend className={styles.srOnly}>Période, en jours</legend>
                             {PERIODS.map((p) => (
                                 <label key={p} className={styles.period}>
                                     <input type="radio" name="periode" checked={days === p} onChange={() => setDays(p)} />
@@ -276,7 +282,15 @@ export default function PrelevementsPage() {
                         </div>
                     )}
 
-                    <div className={styles.summary} role="group" aria-label="Filtrer par état">
+                    <div className={styles.views} role="group" aria-label="Choisir la liste">
+                        {Object.entries(VIEWS).map(([key, label]) => (
+                            <button key={key} type="button" className={styles.view} aria-pressed={view === key} onClick={() => setView(key)}>
+                                {label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {isDebits && <div className={styles.summary} role="group" aria-label="Filtrer par état">
                         {Object.entries(STATUS).map(([key, { filter: label, Icon }]) => {
                             const group = rows.filter((r) => r.status === key);
                             return (
@@ -293,7 +307,7 @@ export default function PrelevementsPage() {
                                 </button>
                             );
                         })}
-                    </div>
+                    </div>}
 
                     <div className={styles.finder}>
                         <label className={styles.finderSearch}>
@@ -314,6 +328,36 @@ export default function PrelevementsPage() {
                         </label>
                     </div>
 
+                    {!isDebits && (
+                        <>
+                            <p className={styles.count} aria-live="polite">
+                                {query.trim() ? `${shownOthers.length} affichée${shownOthers.length > 1 ? 's' : ''} sur ${others.length}` : plural(others.length, 'commande')} · {euros(sum(shownOthers))} · pour suivi, rien à prélever ici
+                            </p>
+                            <ul className={styles.list} aria-busy={isLoading}>
+                                {shownOthers.map((row) => (
+                                    <li key={row.orderId} className={styles.otherRow}>
+                                        <div className={styles.who}>
+                                            <strong className={styles.otherName}>{row.customer}</strong>
+                                            <span className={styles.meta}>Commande {row.orderReference} · {row.payment}</span>
+                                        </div>
+                                        <span className={styles.date}>
+                                            <span className={styles.meta}>Commande du</span>
+                                            <span>{frDate(row.invoiceDate)}</span>
+                                        </span>
+                                        <strong className={styles.amount}>{euros(row.cents)}</strong>
+                                        <span className={styles.state}><span className={styles.srOnly}>État : </span>{row.state}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            {!shownOthers.length && (
+                                <div className={styles.empty}>
+                                    <p>{query.trim() ? 'Aucune ligne ne correspond sur cette période.' : 'Aucune commande par virement ou chèque sur cette période.'}</p>
+                                </div>
+                            )}
+                        </>
+                    )}
+
+                    {isDebits && <>
                     <p className={styles.count} aria-live="polite">
                         {narrowed ? `${shown.length} affichée${shown.length > 1 ? 's' : ''} sur ${rows.length}` :`${rows.length} à traiter`} · {doneCount} déjà dans Qonto
                         {narrowed && <button type="button" className={styles.textButton} onClick={showAll}>Tout afficher</button>}
@@ -458,6 +502,7 @@ export default function PrelevementsPage() {
                                 : <><Send size={18} aria-hidden="true" /> Envoyer dans Qonto</>}
                         </button>
                     </div>
+                    </>}
 
                     <dialog ref={picker} className={styles.dialog} aria-labelledby="choix">
                         <h2 id="choix">Mandat de {picking?.customer}</h2>

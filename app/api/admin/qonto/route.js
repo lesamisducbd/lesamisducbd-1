@@ -41,6 +41,7 @@ export async function GET(request) {
             creationEnabled: creationEnabled(),
             canCreate: can(session.role, 'debitsCreate'),
             rows: list.rows,
+            others: list.others,
             mandateOptions: can(session.role, 'debitsCreate') ? list.mandateOptions : [],
             today: list.today,
             namesAvailable: list.namesAvailable,
